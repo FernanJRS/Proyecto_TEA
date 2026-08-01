@@ -50,6 +50,15 @@ Para el desarrollo y pruebas del proyecto se utilizó el siguiente entorno virtu
 - Usuario administrativo (por defecto `admin`) con permisos suficientes
 - Espacio disponible para backups si se usará esa funcionalidad
 
+## 💻 Configuración de las Máquinas Virtuales
+### En caso de utilizar un router virtual configurado con Virtual Box.
+En Linux Base y RouterOS:
+- Configurar los adaptadores de red de la interfaz del linux base y del router mikrotik como **Adaptador Solo Anfitrión (Host-only adapter)** 
+
+### En caso de utilizar un router físico
+En Linux Base
+- Configurar el adaptador de red como **Adaptador Puente (Bridged Adapter)**
+
 ---
 
 ## 🚀 Instrucciones de instalación y ejecución
