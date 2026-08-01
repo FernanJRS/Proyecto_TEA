@@ -20,7 +20,7 @@ text_1 = ctk.CTkFont(family="Arial", size=20, weight="bold")
 text_2 = ctk.CTkFont(family="Helvetica", size=16, weight="bold")
 text_3 = ctk.CTkFont(family="Roboto", size=14)
 
-global IP, IP_Conx, Route, linux_password
+global IP, IP_Conx, Route, linux_password, linux_user
 
 linux_user = "fernan"
 linux_password = '1234567'
@@ -43,8 +43,8 @@ def placeArea(window, width, height, place_x, place_y, text):
 # Leer Nombre Router
 
 def read_routerName(value = 1):
-    os.system(conexion + 'system identity print > name.txt')
-    valor_name = subprocess.check_output("cat /home/"+linux_user+"/TEA/name.txt", shell=True)
+    os.system(conexion + '"system identity print" > data/name.txt')
+    valor_name = subprocess.check_output("cat /home/"+linux_user+"/TEA/data/name.txt", shell=True)
 
     if value == 0:
         return valor_name
@@ -55,8 +55,8 @@ def read_routerName(value = 1):
 # Leer IPs disponibles en cada interfaz del Router
 
 def read_ip():
-    os.system(conexion + '"ip address print" > informeRed.txt')
-    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/informeRed.txt", shell=True)
+    os.system(conexion + '"ip address print" > data/informeRed.txt')
+    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/data/informeRed.txt", shell=True)
     placeArea(v0, 65, 15, 50, 200, valor)
 
 # Funciones de Utilidad
@@ -82,47 +82,47 @@ def refrescar_combobox():
 
 def route_exists(address):
     os.system(conexion + "':put ([:len [/ip route find where dst-address=" + '"' + address + '"' + "]] > 0)'"
-              + ' > route_check.txt')
-    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/route_check.txt", shell=True, text=True)
+              + ' > data/route_check.txt')
+    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/data/route_check.txt", shell=True, text=True)
     return valor.strip().lower() == "true"
 
 
 # Zona Funciones para obtener datos
 
 def getDNS():
-    os.system(conexion + "':put [/ip dns get servers]'" + ' > dns.txt')
-    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/dns.txt", shell=True, text=True)
+    os.system(conexion + "':put [/ip dns get servers]'" + ' > data/dns.txt')
+    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/data/dns.txt", shell=True, text=True)
     return valor.replace(';',',').strip()
 
 def getInterfaces():
     os.system(conexion + "':foreach i in=[/ip address find] do={ :put [/ip address get $i interface] }'"
-              + ' > interfaces.txt')
-    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/interfaces.txt", shell=True, text=True)
+              + ' > data/interfaces.txt')
+    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/data/interfaces.txt", shell=True, text=True)
     return valor
 
 def getIPs():
     os.system(conexion + "':foreach i in=[/ip address find] do={ :put [/ip address get $i address] }'"
-              + ' > IPs.txt')
-    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/IPs.txt", shell=True, text=True)
+              + ' > data/IPs.txt')
+    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/data/IPs.txt", shell=True, text=True)
     return valor
 
 def getDHCPServers():
     os.system(conexion + "':foreach i in=[/ip dhcp-server find] do={ :put [/ip dhcp-server get $i name] }'"
-              + ' > dhcpServers.txt')
-    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/dhcpServers.txt", shell=True, text=True)
+              + ' > data/dhcpServers.txt')
+    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/data/dhcpServers.txt", shell=True, text=True)
     return valor
 
 def getRoutes():
     os.system(conexion +
               "':foreach i in=[/ip route find] do={ :put ([/ip route get $i dst-address] . \"|GW:\" . [/ip route get $i gateway]) }'"
-              + ' > routes.txt')
-    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/routes.txt", shell=True, text=True)
+              + ' > data/routes.txt')
+    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/data/routes.txt", shell=True, text=True)
     return valor
 
 def getInterfacesAvailabes():
     os.system(conexion + "':foreach i in=[/interface find] do={ :put [/interface get $i name] }'"
-              + ' > interfaces_availables.txt')
-    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/interfaces_availables.txt", shell=True, text=True)
+              + ' > data/interfaces_availables.txt')
+    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/data/interfaces_availables.txt", shell=True, text=True)
     return valor
 
 # -------------------------------- Eliminar IP --------------------------------
@@ -204,10 +204,10 @@ def setNameRouter():
 
     cadena1 = (str(conexion) + '' + str(tab) + '' + str(cs) + '' + str(com1) + '' + str(n) + '' + str(cs))
 
-    os.system("sudo echo 1 > /home/"+linux_user+"/TEA/routername.sh")
-    os.system("sudo chmod -R 777 /home/"+linux_user+"/TEA/routername.sh")
+    os.system("sudo echo 1 > /home/"+linux_user+"/TEA/backend/routername.sh")
+    os.system("sudo chmod -R 777 /home/"+linux_user+"/TEA/backend/routername.sh")
 
-    pf = open("/home/"+linux_user+"/TEA/routername.sh", "w")
+    pf = open("/home/"+linux_user+"/TEA/backend/routername.sh", "w")
     pf.write(enc)
     pf.write("\n")
     pf.write(cadena1)
@@ -218,7 +218,7 @@ def setNameRouter():
     time.sleep(0.2)
 
     # Ejecutar el programa
-    success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/routername.sh'))
+    success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/backend/routername.sh'))
 
     # El nombre guardado en el archivo name.txt viene codificado
     # Decodificar para comparar con el nombre del router y validar si se actualizó
@@ -248,13 +248,13 @@ def save_IP():
     com2 = 'interface='
     com3 = 'comment='
 
-    os.system("sudo echo 1 > /home/"+linux_user+"/TEA/create_IP.sh")
-    os.system("sudo chmod -R 777 /home/"+linux_user+"/TEA/create_IP.sh")
+    os.system("sudo echo 1 > /home/"+linux_user+"/TEA/backend/create_IP.sh")
+    os.system("sudo chmod -R 777 /home/"+linux_user+"/TEA/backend/create_IP.sh")
 
     cadena1 = (str(conexion) + str(cs) + '' + str(com1) + '' + str(ip) + '' + str(tab)
                + '' + str(com2) + str(inter) + '' + str(tab) + '' + str(com3) + '' + str(comm) + '' + str(cs))
 
-    pf1 = open("/home/"+linux_user+"/TEA/create_IP.sh", "w")
+    pf1 = open("/home/"+linux_user+"/TEA/backend/create_IP.sh", "w")
     pf1.write(enc)
     pf1.write("\n")
     pf1.write(cadena1)
@@ -265,7 +265,7 @@ def save_IP():
     time.sleep(0.2)
 
     # Ejecutar el programa
-    success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/create_IP.sh'))
+    success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/backend/create_IP.sh'))
 
     # Verificar si existe IP con la misma máscara o sin ella
     list_ip = getIPs().split()
@@ -332,15 +332,15 @@ def Monitoreo(IP_Conx, ether):
 
     # CTkImage envuelve una imagen de PIL y escala bien en pantallas HighDPI
     icon_size = (128, 128)
-    img_on = ctk.CTkImage(light_image=Image.open("on.gif"), size=icon_size)
-    img_off = ctk.CTkImage(light_image=Image.open("off.gif"), size=icon_size)
-    img_gris = ctk.CTkImage(light_image=Image.open("gris.gif"), size=icon_size)
+    img_on = ctk.CTkImage(light_image=Image.open("assets/on.gif"), size=icon_size)
+    img_off = ctk.CTkImage(light_image=Image.open("assets/off.gif"), size=icon_size)
+    img_gris = ctk.CTkImage(light_image=Image.open("assets/gris.gif"), size=icon_size)
 
-    success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/killProcess.sh' + str(linux_user)))
+    os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/backend/killProcess.sh ' + str(linux_user)))
 
     # Función que permite actualizar el botón mostrado en el monitoreo
     def update1():
-        pf = open("/home/"+linux_user+"/TEA/estado.txt", "r")
+        pf = open("/home/"+linux_user+"/TEA/data/estado.txt", "r")
         
         foreground_color="#3B3B3B"
         hover_color="#525252"
@@ -374,9 +374,9 @@ def Monitoreo(IP_Conx, ether):
     # Función para leer el tráfico de entrada/salida de la interfaz
     def read_trafico():
         global timerID
-        os.system(conexion + '"interface print where name='+ether+'" > informeTrafico.txt')
-        os.system(conexion + '"interface monitor-traffic interface='+ether+' once" >> informeTrafico.txt')
-        valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/informeTrafico.txt", shell=True)
+        os.system(conexion + '"interface print where name='+ether+'" > data/informeTrafico.txt')
+        os.system(conexion + '"interface monitor-traffic interface='+ether+' once" >> data/informeTrafico.txt')
+        valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/data/informeTrafico.txt", shell=True)
         placeArea(v1, 65, 18, 5, 90, valor)
         timerID = v1.after(1000,read_trafico)
 
@@ -396,8 +396,8 @@ def Monitoreo(IP_Conx, ether):
         global timerID_2
         os.system(conexion +
                   "':if ([interface get [find name="+'"'+ether+'"'+"] running]) do={:put "+'"'+'ACTIVO'+'"'
-                  +"} else={:put "+'"'+'INACTIVO'+'"'+"}'" + " > interface_estado.txt")
-        estado_var.set(subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/interface_estado.txt", shell=True))
+                  +"} else={:put "+'"'+'INACTIVO'+'"'+"}'" + " > data/interface_estado.txt")
+        estado_var.set(subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/data/interface_estado.txt", shell=True))
         timerID_2 = v1.after(1000,checkEstado)
 
     # Función para la información que se mostrará dependiendo del valor del CheckBox
@@ -405,12 +405,12 @@ def Monitoreo(IP_Conx, ether):
         ch = str(check1.get())
         global timerID, timerID_2
         if ch == "1":
-            success = os.system("echo %s|sudo -S %s" % (linux_password,"sudo /./home/"+linux_user+"/TEA/start.sh " + str(IP_Conx) + ' ' + str(linux_user) + " &"))
+            success = os.system("echo %s|sudo -S %s" % (linux_password,"sudo /./home/"+linux_user+"/TEA/backend/start.sh " + str(IP_Conx) + ' ' + str(linux_user) + " &"))
             read_trafico()
             checkEstado()
             messagebox.showinfo("INFO", message="--------SERVICIO ACTIVADO--------", parent=v1)
         if ch == "0":
-            success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/killProcess.sh ' + str(linux_user)))
+            success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/backend/killProcess.sh ' + str(linux_user)))
             v1.after_cancel(timerID)
             v1.after_cancel(timerID_2)
             messagebox.showinfo("INFO", message="--------SERVICIO DESACTIVADO--------", parent=v1)
@@ -511,10 +511,10 @@ def dhcp():
         enc = '#!/bin/bash'
         cs = "'"
 
-        com_pool = "ip pool add name=dhcp_pool ranges="
+        com_pool = "ip pool add name=pool_"+dn+" ranges="
         com_server = 'ip dhcp-server add name='
         com_server2 = ' interface='
-        com_server3 = ' address-pool=dhcp_pool disabled=no'
+        com_server3 = ' address-pool=pool_'+dn+' disabled=no'
         com_network = 'ip dhcp-server network add address='
         com_network2 = ' gateway='
         com_network3 = ' dns-server='
@@ -525,10 +525,10 @@ def dhcp():
         linea3 = (str(conexion) + '' + str(cs) + '' + str(com_network) + '' + str(ad)
                   + '' + str(com_network2) + '' + str(gw) + '' + str(com_network3) + '' + str(dn_srv) + '' + str(cs))
 
-        os.system("sudo echo 1 > /home/"+User+"/TEA/dhcp.sh")
-        os.system("sudo chmod -R 777 /home/"+User+"/TEA/dhcp.sh")
+        os.system("sudo echo 1 > /home/"+linux_user+"/TEA/backend/dhcp.sh")
+        os.system("sudo chmod -R 777 /home/"+linux_user+"/TEA/backend/dhcp.sh")
 
-        pf = open("/home/"+User+"/TEA/dhcp.sh", "w")
+        pf = open("/home/"+linux_user+"/TEA/backend/dhcp.sh", "w")
         pf.write(enc)
         pf.write("\n")
         pf.write(linea1)
@@ -542,7 +542,7 @@ def dhcp():
         # Pausa estrategica
         time.sleep(0.2)
 
-        os.system("echo %s|sudo -S %s" % (linux_password,"sudo /./home/"+User+"/TEA/dhcp.sh"))
+        os.system("echo %s|sudo -S %s" % (linux_password,"sudo /./home/"+linux_user+"/TEA/backend/dhcp.sh"))
 
         # Validar si se guardo el servidor
         servidores_actuales = getDHCPServers().split()
@@ -597,20 +597,20 @@ def dhcp():
 
     def consulta_pool():
         print("consulta pool ...")
-        os.system("echo %s|sudo -S %s" % (linux_password,"sudo /./home/"+linux_user+"/TEA/consulta_pool.sh "+ IP + ' ' + str(linux_user) +" > consulta_pool.txt"))
-        valor=subprocess.check_output("cat /home/"+linux_user+"/TEA/consulta_pool.txt",shell=True)
+        os.system("echo %s|sudo -S %s" % (linux_password,"sudo /./home/"+linux_user+"/TEA/backend/consulta_pool.sh "+ IP + ' ' + str(linux_user) +" > data/consulta_pool.txt"))
+        valor=subprocess.check_output("cat /home/"+linux_user+"/TEA/data/consulta_pool.txt",shell=True)
         placeArea(v3, 80, 10, 12, 330, valor)
 
     def consulta_dhcp():
         print("consulta dhcp server ...")
-        os.system("echo %s|sudo -S %s" % (linux_password,"sudo /./home/"+linux_user+"/TEA/consulta_dhcp.sh "+ IP + ' ' + str(linux_user) +" > consulta_dhcp.txt"))
-        valor=subprocess.check_output("cat /home/"+linux_user+"/TEA/consulta_dhcp.txt",shell=True)
+        os.system("echo %s|sudo -S %s" % (linux_password,"sudo /./home/"+linux_user+"/TEA/backend/consulta_dhcp.sh "+ IP + ' ' + str(linux_user) +" > data/consulta_dhcp.txt"))
+        valor=subprocess.check_output("cat /home/"+linux_user+"/TEA/data/consulta_dhcp.txt",shell=True)
         placeArea(v3, 80, 10, 12, 330, valor)
 
     def consulta_net():
         print("consulta dhcp network...")
-        os.system("echo %s|sudo -S %s" % (linux_password,"sudo /./home/"+linux_user+"/TEA/consulta_network.sh "+ IP + ' ' + str(linux_user) +" > consulta_network.txt"))
-        valor=subprocess.check_output("cat /home/"+linux_user+"/TEA/consulta_network.txt",shell=True)
+        os.system("echo %s|sudo -S %s" % (linux_password,"sudo /./home/"+linux_user+"/TEA/backend/consulta_network.sh "+ IP + ' ' + str(linux_user) +" > data/consulta_network.txt"))
+        valor=subprocess.check_output("cat /home/"+linux_user+"/TEA/data/consulta_network.txt",shell=True)
         placeArea(v3, 80, 10, 12, 330, valor)
 
 
@@ -662,10 +662,10 @@ def dns():
         cadena1 = (str(conexion) + '' + str(cs) + '' + str(com1) + '' + str(servers)
                    + '' + str(com2) + '' + str(remote) + '' + str(cs))
 
-        os.system("sudo echo 1 > /home/"+linux_user+"/TEA/configurar_dns.sh")
-        os.system("sudo chmod -R 777 /home/"+linux_user+"/TEA/configurar_dns.sh")
+        os.system("sudo echo 1 > /home/"+linux_user+"/TEA/backend/configurar_dns.sh")
+        os.system("sudo chmod -R 777 /home/"+linux_user+"/TEA/backend/configurar_dns.sh")
 
-        pf = open("/home/"+linux_user+"/TEA/configurar_dns.sh", "w")
+        pf = open("/home/"+linux_user+"/TEA/backend/configurar_dns.sh", "w")
         pf.write(enc)
         pf.write("\n")
         pf.write(cadena1)
@@ -675,7 +675,7 @@ def dns():
         # Pausa estrategica
         time.sleep(0.2)
          
-        success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/configurar_dns.sh'))
+        success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/backend/configurar_dns.sh'))
 
         dns_actual = getDNS()
 
@@ -707,10 +707,10 @@ def dns():
         cs = "'"
         cadena1 = (str(conexion) + '' + str(cs) + 'ip dns set servers="" allow-remote-requests=no' + '' + str(cs))
 
-        os.system("sudo echo 1 > /home/"+linux_user+"/TEA/eliminar_dns.sh")
-        os.system("sudo chmod -R 777 /home/"+linux_user+"/TEA/eliminar_dns.sh")
+        os.system("sudo echo 1 > /home/"+linux_user+"/TEA/backend/eliminar_dns.sh")
+        os.system("sudo chmod -R 777 /home/"+linux_user+"/TEA/backend/eliminar_dns.sh")
 
-        pf = open("/home/"+linux_user+"/TEA/eliminar_dns.sh", "w")
+        pf = open("/home/"+linux_user+"/TEA/backend/eliminar_dns.sh", "w")
         pf.write(enc)
         pf.write("\n")
         pf.write(cadena1)
@@ -720,7 +720,7 @@ def dns():
         # Pausa estrategica
         time.sleep(0.2)
 
-        success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/eliminar_dns.sh'))
+        success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/backend/eliminar_dns.sh'))
 
         dns_actual = getDNS()
 
@@ -738,8 +738,8 @@ def dns():
     # --- Consultar configuración DNS actual ---
     def showDNS():
         print("consulta dns ...")
-        os.system(conexion+'"ip dns print" > informeDNS.txt')
-        valor=subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/informeDNS.txt",shell=True)
+        os.system(conexion+'"ip dns print" > data/informeDNS.txt')
+        valor=subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/data/informeDNS.txt",shell=True)
         placeArea(v4, 70, 12, 20, 170, valor)
     
     btn_show_dns = ctk.CTkButton(v4, text="Consultar DNS", fg_color="black", text_color="blue",
@@ -800,10 +800,10 @@ def ip_routes():
         cadena1 = (str(conexion) + '' + str(cs) + '' + str(com1) + '' + str(dst)
                    + '' + str(com2) + '' + str(gw) + '' + str(com3) + '"' + str(comm) + '"' + str(cs))
 
-        os.system("sudo echo 1 > /home/"+linux_user+"/TEA/route_add.sh")
-        os.system("sudo chmod -R 777 /home/"+linux_user+"/TEA/route_add.sh")
+        os.system("sudo echo 1 > /home/"+linux_user+"/TEA/backend/route_add.sh")
+        os.system("sudo chmod -R 777 /home/"+linux_user+"/TEA/backend/route_add.sh")
 
-        pf = open("/home/"+linux_user+"/TEA/route_add.sh", "w")
+        pf = open("/home/"+linux_user+"/TEA/backend/route_add.sh", "w")
         pf.write(enc)
         pf.write("\n")
         pf.write(cadena1)
@@ -813,7 +813,7 @@ def ip_routes():
         # Pausa estrategica
         time.sleep(0.2)
 
-        success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/route_add.sh'))
+        success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/backend/route_add.sh'))
 
         if not (route_exists(dst)) or success == 1:
             messagebox.showwarning("ERROR",
@@ -867,10 +867,10 @@ def ip_routes():
         com1 = "ip route remove [find dst-address="
         cadena1 = (str(conexion) + '' + str(cs) + '' + str(com1) + '' + str(dst_seleccionado.split('|')[0]) + ']' + '' + str(cs))
         
-        os.system("sudo echo 1 > /home/"+linux_user+"/TEA/route_remove.sh")
-        os.system("sudo chmod -R 777 /home/"+linux_user+"/TEA/route_remove.sh")
+        os.system("sudo echo 1 > /home/"+linux_user+"/TEA/backend/route_remove.sh")
+        os.system("sudo chmod -R 777 /home/"+linux_user+"/TEA/backend/route_remove.sh")
 
-        pf = open("/home/"+linux_user+"/TEA/route_remove.sh", "w")
+        pf = open("/home/"+linux_user+"/TEA/backend/route_remove.sh", "w")
         pf.write(enc)
         pf.write("\n")
         pf.write(cadena1)
@@ -881,7 +881,7 @@ def ip_routes():
         time.sleep(0.2)
 
         # Ejecutar el programa
-        success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/route_remove.sh'))
+        success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/backend/route_remove.sh'))
 
         # Verificar si se borró la ruta
         if not(route_exists(dst_seleccionado.split('|')[0]) == "true") and success == 1:
@@ -898,8 +898,8 @@ def ip_routes():
 
     # --- Consultar rutas ---
     def showStaticRoute():
-        os.system(conexion + '"ip route print" > informeRoutes.txt')
-        valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/informeRoutes.txt", shell=True)
+        os.system(conexion + '"ip route print" > data/informeRoutes.txt')
+        valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/data/informeRoutes.txt", shell=True)
         placeArea(v5, 90, 12, 20, 200, valor)
 
     btn_consultar_routes = ctk.CTkButton(v5, text="Consultar Rutas", fg_color="black", text_color="blue",

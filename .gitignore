@@ -1,5 +1,6 @@
-*.txt
-*.png
+data/*.txt
+assets/*.png
 mikrotik_system.py
 mikrotik_system_2.py
 .Key.swp
+Backups/*.backup

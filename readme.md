@@ -160,20 +160,35 @@ python3 mikrotik_system_customtkinter.py
 ```
 TEA/
 ├── mikrotik_system_customtkinter.py   # Aplicación principal (GUI)
-├── dhcp.sh                            # Configuración de servidor DHCP
-├── consulta_pool.sh                   # Consulta de IP Pools
-├── consulta_dhcp.sh                   # Consulta de servidores DHCP
-├── consulta_network.sh                # Consulta de redes DHCP
-├── configurar_dns.sh / eliminar_dns.sh
-├── route_add.sh / route_remove.sh     # Rutas estáticas
-├── create_IP.sh / IPDelete.sh         # Gestión de direcciones IP
-├── routername.sh                      # Identidad del router
-├── start.sh / killProcess.sh          # Control monitoreo en segundo plano
-├── monitorearip.sh / verificarconexion.sh
-├── respaldoMK.sh                      # Backups del router
-├── on.gif / off.gif / gris.gif        # Íconos de estado (monitoreo)
-└── Backups/                           # Respaldos descargados del router
+├── readme.md                          # Este archivo
+│
+├── backend/                           # Scripts de shell scripting (comandos SSH hacia el router)
+│   ├── dhcp.sh                        # Configuración de servidor DHCP
+│   ├── consulta_pool.sh               # Consulta de IP Pools
+│   ├── consulta_dhcp.sh               # Consulta de servidores DHCP
+│   ├── consulta_network.sh            # Consulta de redes DHCP
+│   ├── configurar_dns.sh / eliminar_dns.sh
+│   ├── route_add.sh / route_remove.sh # Rutas estáticas
+│   ├── create_IP.sh / IPDelete.sh     # Gestión de direcciones IP
+│   ├── routername.sh                  # Identidad del router
+│   ├── start.sh / killProcess.sh      # Control del monitoreo en segundo plano
+│   ├── monitorearip.sh / verificarconexion.sh
+│   └── respaldoMK.sh                  # Creación de backups del router
+│
+├── assets/                            # Íconos usados en la ventana de monitoreo
+│   └── on.gif / off.gif / gris.gif    # (on.png / off.png se ignoran, ver nota abajo)
+│
+├── data/                               # Salidas generadas en tiempo de ejecución (consultas al router)
+│   └── *.txt                          # Se regeneran automáticamente al usar la app (ignorados por git)
+│
+└── Backups/                           # Respaldos (.backup) descargados del router vía scp
+    └── *.backup                       # Se generan al usar la función de Backups (ignorados por git)
 ```
+
+> Al clonar el repositorio por primera vez, `data/` puede aparecer vacía (o no existir) hasta la primera ejecución de la aplicación — si `data/` no existe físicamente, créala manualmente antes de correr el programa:
+> ```bash
+> mkdir -p data Backups
+> ```
 
 ---
 
