@@ -1,4 +1,6 @@
 #!/bin/bash
 IP=$1
-sudo /./home/fernan/TEA/verificarconexion.sh $IP &
-sudo /./home/fernan/TEA/monitorearip.sh $IP &
+USER=$2
+
+sudo /./home/$2/TEA/verificarconexion.sh $1 $2 &
+sudo /./home/$2/TEA/monitorearip.sh $1 $2 &

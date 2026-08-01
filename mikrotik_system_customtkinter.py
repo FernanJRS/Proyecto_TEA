@@ -20,11 +20,14 @@ text_1 = ctk.CTkFont(family="Arial", size=20, weight="bold")
 text_2 = ctk.CTkFont(family="Helvetica", size=16, weight="bold")
 text_3 = ctk.CTkFont(family="Roboto", size=14)
 
-global IP, IP_Conx, Route
+global IP, IP_Conx, Route, linux_password
 
-User = "fernan"
-IP = "192.168.56.121"
-conexion = "ssh -T -o LogLevel=Error -i /home/"+User+"/.ssh/mikrotik_tea_key admin@" + IP + " "
+linux_user = "fernan"
+linux_password = '1234567'
+IP = "192.168.56.120"
+conexion = "ssh -T -o LogLevel=Error -i /home/"+linux_user+"/.ssh/mikrotik_tea_key admin@"+IP+" "
+
+# Función para crear áreas de visualización
 
 def placeArea(window, width, height, place_x, place_y, text):
     # CTkTextbox usa píxeles, no caracteres como ScrolledText.
@@ -39,17 +42,24 @@ def placeArea(window, width, height, place_x, place_y, text):
 
 # Leer Nombre Router
 
-def read_routerName():
+def read_routerName(value = 1):
     os.system(conexion + 'system identity print > name.txt')
-    valor_name = subprocess.check_output("cat /home/"+User+"/TEA/name.txt", shell=True)
-    placeArea(v0, 65, 15, 50, 200, valor_name)
+    valor_name = subprocess.check_output("cat /home/"+linux_user+"/TEA/name.txt", shell=True)
 
+    if value == 0:
+        return valor_name
+    else:
+        placeArea(v0, 65, 15, 50, 200, valor_name)
+        
+
+# Leer IPs disponibles en cada interfaz del Router
 
 def read_ip():
     os.system(conexion + '"ip address print" > informeRed.txt')
-    valor = subprocess.check_output("sudo cat /home/"+User+"/TEA/informeRed.txt", shell=True)
+    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/informeRed.txt", shell=True)
     placeArea(v0, 65, 15, 50, 200, valor)
 
+# Funciones de Utilidad
 
 def clean():
     name.set('')
@@ -70,43 +80,55 @@ def refrescar_combobox():
     else:
         cmb1.set("")
 
+def route_exists(address):
+    os.system(conexion + "':put ([:len [/ip route find where dst-address=" + '"' + address + '"' + "]] > 0)'"
+              + ' > route_check.txt')
+    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/route_check.txt", shell=True, text=True)
+    return valor.strip().lower() == "true"
+
 
 # Zona Funciones para obtener datos
 
 def getDNS():
     os.system(conexion + "':put [/ip dns get servers]'" + ' > dns.txt')
-    valor = subprocess.check_output("sudo cat /home/"+User+"/TEA/dns.txt", shell=True, text=True)
-    return valor.strip()
+    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/dns.txt", shell=True, text=True)
+    return valor.replace(';',',').strip()
 
 def getInterfaces():
     os.system(conexion + "':foreach i in=[/ip address find] do={ :put [/ip address get $i interface] }'"
               + ' > interfaces.txt')
-    valor = subprocess.check_output("sudo cat /home/"+User+"/TEA/interfaces.txt", shell=True, text=True)
+    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/interfaces.txt", shell=True, text=True)
     return valor
 
 def getIPs():
     os.system(conexion + "':foreach i in=[/ip address find] do={ :put [/ip address get $i address] }'"
               + ' > IPs.txt')
-    valor = subprocess.check_output("sudo cat /home/"+User+"/TEA/IPs.txt", shell=True, text=True)
+    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/IPs.txt", shell=True, text=True)
     return valor
 
 def getDHCPServers():
     os.system(conexion + "':foreach i in=[/ip dhcp-server find] do={ :put [/ip dhcp-server get $i name] }'"
               + ' > dhcpServers.txt')
-    valor = subprocess.check_output("sudo cat /home/"+User+"/TEA/dhcpServers.txt", shell=True, text=True)
+    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/dhcpServers.txt", shell=True, text=True)
     return valor
 
 def getRoutes():
     os.system(conexion +
               "':foreach i in=[/ip route find] do={ :put ([/ip route get $i dst-address] . \"|GW:\" . [/ip route get $i gateway]) }'"
               + ' > routes.txt')
-    valor = subprocess.check_output("sudo cat /home/"+User+"/TEA/routes.txt", shell=True, text=True)
+    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/routes.txt", shell=True, text=True)
+    return valor
+
+def getInterfacesAvailabes():
+    os.system(conexion + "':foreach i in=[/interface find] do={ :put [/interface get $i name] }'"
+              + ' > interfaces_availables.txt')
+    valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/interfaces_availables.txt", shell=True, text=True)
     return valor
 
 # -------------------------------- Eliminar IP --------------------------------
 
 def EvaluarCombo1():
-    print("Evaluar opcion del combo")
+    print("Evaluando opcion del combo EliminarIP")
     cmbValue = str(cmb1.get())
 
     if cmbValue == "":
@@ -115,17 +137,22 @@ def EvaluarCombo1():
     
     listInterfaces = getInterfaces().split()
     map_inter = {inter: indice for indice, inter in enumerate(listInterfaces)}
-
-    flag = str(map_inter[cmbValue])
+    
+    listIPs = getIPs().split()
+    map_ip = {ip: indice for ip, indice in enumerate(listIPs)}
+    
+    flag = map_inter[cmbValue]
+    ip_deleted = map_ip[int(flag)]
+    
     enc = '#!/bin/bash'
     tab = " "
     cs = "'"
     com1 = "ip address remove "
     cadena1 = (str(conexion) + '' + str(cs) + '' + str(com1) + '' + str(flag) + '' + str(cs))
-    os.system("sudo echo 1 > /home/"+User+"/TEA/IPDelete.sh")
-    os.system("sudo chmod -R 777 /home/"+User+"/TEA/IPDelete.sh")
+    os.system("sudo echo 1 > /home/"+linux_user+"/TEA/IPDelete.sh")
+    os.system("sudo chmod -R 777 /home/"+linux_user+"/TEA/IPDelete.sh")
 
-    pf = open("/home/"+User+"/TEA/IPDelete.sh", "w")
+    pf = open("/home/"+linux_user+"/TEA/IPDelete.sh", "w")
     pf.write(enc)
     pf.write("\n")
     pf.write(cadena1)
@@ -133,19 +160,36 @@ def EvaluarCombo1():
     pf.close()
 
     # Pausa estrategica
-    time.sleep(0.1)
+    time.sleep(0.2)
 
-    # Ejecutar el programa
-    validar = messagebox.askyesno("ELIMINAR IP", message="¿Está seguro de eliminar la interfaz "+str(cmbValue)+"?")
+    # Verificar que la IP a borrar no sea la conexión al Router
+    ip_not_removable = IP
+    ip_actual = ip_deleted.split('/')[0]
+
+    if ip_not_removable == ip_actual:
+        messagebox.showerror("ERROR", message="No se puede borrar la IP que maneja la conexión con el router")
+        return
+
+    # Validar respuesta del usuario
+    validar = messagebox.askyesno("ELIMINAR IP", message="¿Está seguro de eliminar la interfaz "+str(cmbValue)+" con IP "+str(ip_deleted)+"?")
 
     if not validar:
         return
+    
+    # Ejecutar el programa
+    success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/IPDelete.sh'))
 
-    os.system("sudo /./home/"+User+"/TEA/IPDelete.sh")
-    messagebox.showinfo("INFO", message="Eliminacion de IP address")
+    ips_actuales = getIPs().split()
+
+    # Si no se borra mostrar mensaje de error
+    if ip_deleted in ips_actuales or success == 1:
+        messagebox.showerror("ERROR", message="No se ha podido borrar la IP address")
+        return
+        
+    messagebox.showinfo("INFO", message="Eliminacion correcta de IP address")
     refrescar_combobox()
-    read_ip()        
-
+    read_ip()
+    
 
 # -------------------------------- Agregar Nombre del Router --------------------------------
 
@@ -153,17 +197,17 @@ def setNameRouter():
     print("Asignando Nombre al Router")
 
     n = str(name.get())
-    enc = '#!/bin/bash/'
+    enc = '#!/bin/bash'
     tab = " "
     cs = "'"
     com1 = "system identity set name="
 
     cadena1 = (str(conexion) + '' + str(tab) + '' + str(cs) + '' + str(com1) + '' + str(n) + '' + str(cs))
 
-    os.system("sudo echo 1 > /home/"+User+"/TEA/routername.sh")
-    os.system("sudo chmod -R 777 /home/"+User+"/TEA/routername.sh")
+    os.system("sudo echo 1 > /home/"+linux_user+"/TEA/routername.sh")
+    os.system("sudo chmod -R 777 /home/"+linux_user+"/TEA/routername.sh")
 
-    pf = open("/home/"+User+"/TEA/routername.sh", "w")
+    pf = open("/home/"+linux_user+"/TEA/routername.sh", "w")
     pf.write(enc)
     pf.write("\n")
     pf.write(cadena1)
@@ -171,10 +215,21 @@ def setNameRouter():
     pf.close()
 
     # pausa estratégica
-    time.sleep(0.1)
+    time.sleep(0.2)
 
-    os.system("sudo /./home/"+User+"/TEA/routername.sh")
+    # Ejecutar el programa
+    success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/routername.sh'))
 
+    # El nombre guardado en el archivo name.txt viene codificado
+    # Decodificar para comparar con el nombre del router y validar si se actualizó
+    name_saved_coded = read_routerName(value = 0).decode('utf-8').strip()
+    name_saved_decoded = name_saved_coded.split('name:')[-1].strip()
+
+    # Si no se actualiza mostrar mensaje de error
+    if success == 1 or not(n == str(name_saved_decoded)):
+        messagebox.showerror("ERROR", message="NO SE HA PODIDO AGREGAR EL NOMBRE")
+        return
+    
     messagebox.showinfo("INFO", message="Nombre Agregado Exitosamente")
     clean()
 
@@ -182,6 +237,7 @@ def setNameRouter():
 # ------------------------------------- Guardar IP -------------------------------------
 
 def save_IP():
+    print("Guardando IP Address")
     ip = str(ipaddress.get())
     inter = str(interface.get())
     comm = str(comment.get())
@@ -192,24 +248,36 @@ def save_IP():
     com2 = 'interface='
     com3 = 'comment='
 
-    os.system("sudo echo 1 > /home/"+User+"/TEA/create_IP.sh")
-    os.system("sudo chmod -R 777 /home/"+User+"/TEA/create_IP.sh")
+    os.system("sudo echo 1 > /home/"+linux_user+"/TEA/create_IP.sh")
+    os.system("sudo chmod -R 777 /home/"+linux_user+"/TEA/create_IP.sh")
 
     cadena1 = (str(conexion) + str(cs) + '' + str(com1) + '' + str(ip) + '' + str(tab)
                + '' + str(com2) + str(inter) + '' + str(tab) + '' + str(com3) + '' + str(comm) + '' + str(cs))
 
-    pf1 = open("/home/"+User+"/TEA/create_IP.sh", "w")
+    pf1 = open("/home/"+linux_user+"/TEA/create_IP.sh", "w")
     pf1.write(enc)
     pf1.write("\n")
     pf1.write(cadena1)
     pf1.write("\n")
     pf1.close()
 
-    time.sleep(0.1)
+    # pausa estratégica
+    time.sleep(0.2)
 
-    os.system("sudo /./home/"+User+"/TEA/create_IP.sh")
+    # Ejecutar el programa
+    success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/create_IP.sh'))
+
+    # Verificar si existe IP con la misma máscara o sin ella
+    list_ip = getIPs().split()
+    list_ip_without_mask = [ip.split('/')[0] for ip in list_ip]
+    #print(list_ip_without_mask)
+
+    # Verificar que se guarda la información en el router
+    if success == 1 or (ip not in (list_ip) and ip not in (list_ip_without_mask)):
+        messagebox.showerror("ERROR", message="No se ha podido guardar la IP correctamente. Verifique los datos y la conexión")
+        return
+        
     messagebox.showinfo("INFO", message="Dirección IPV4 Configurada con Éxito")
-
     clean2()
     refrescar_combobox()
     read_ip()
@@ -218,6 +286,7 @@ def save_IP():
 # ------------------------------------- Seleccionar IP -------------------------------------
 
 def select_IP():
+    print("Seleccionando IP Address")
     v2 = ctk.CTkToplevel()
     v2.title("SELECCIONAR IP")
     v2.geometry("250x200+600+400")
@@ -227,6 +296,7 @@ def select_IP():
     combo2 = ctk.StringVar()
     cmb2 = ctk.CTkComboBox(v2, variable=combo2, values=listIPs, width=220).place(x=15, y=60)
 
+    # Función que permite monitorear las IPs asiganadas al router de manera dinámica
     def OpenMonitoreo():
         if str(combo2.get()):
             IP_Conx = str(combo2.get().split('/')[0])
@@ -253,6 +323,7 @@ def select_IP():
 #  ------------------------------------- Monitoreo ---------------------------------->
 
 def Monitoreo(IP_Conx, ether):
+    print("Abriendo Monitoreo")
     v1 = ctk.CTkToplevel()
     v1.title("Monitoreo IP ICMP")
     v1.geometry("700x480+350+270")
@@ -265,10 +336,11 @@ def Monitoreo(IP_Conx, ether):
     img_off = ctk.CTkImage(light_image=Image.open("off.gif"), size=icon_size)
     img_gris = ctk.CTkImage(light_image=Image.open("gris.gif"), size=icon_size)
 
-    os.system("sudo /./home/"+User+"/TEA/killProcess.sh")
+    success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/killProcess.sh' + str(linux_user)))
 
+    # Función que permite actualizar el botón mostrado en el monitoreo
     def update1():
-        pf = open("/home/"+User+"/TEA/estado.txt", "r")
+        pf = open("/home/"+linux_user+"/TEA/estado.txt", "r")
         
         foreground_color="#3B3B3B"
         hover_color="#525252"
@@ -292,17 +364,19 @@ def Monitoreo(IP_Conx, ether):
 
     update1()
 
+    # Consultar lista de interfaces
     listInterfaces = getInterfaces().split()
     map_inter = {inter: indice for indice, inter in enumerate(listInterfaces)}
     index = map_inter[ether]
 
     timerID = None
-    
+
+    # Función para leer el tráfico de entrada/salida de la interfaz
     def read_trafico():
         global timerID
         os.system(conexion + '"interface print where name='+ether+'" > informeTrafico.txt')
         os.system(conexion + '"interface monitor-traffic interface='+ether+' once" >> informeTrafico.txt')
-        valor = subprocess.check_output("sudo cat /home/"+User+"/TEA/informeTrafico.txt", shell=True)
+        valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/informeTrafico.txt", shell=True)
         placeArea(v1, 65, 18, 5, 90, valor)
         timerID = v1.after(1000,read_trafico)
 
@@ -314,26 +388,29 @@ def Monitoreo(IP_Conx, ether):
     lbl_IP = ctk.CTkLabel(v1, text="IP: "+IP_Conx, font=text_2,
                              fg_color="blue", text_color="white", width=150).place(x=500, y=360)
 
+    # Variable que registrará el evento cuando se utilice v1.after()
     timerID_2 = None
-    
+
+    # Función para actualizar TextBox que muestra el estado de la interfaz
     def checkEstado():
         global timerID_2
         os.system(conexion +
                   "':if ([interface get [find name="+'"'+ether+'"'+"] running]) do={:put "+'"'+'ACTIVO'+'"'
                   +"} else={:put "+'"'+'INACTIVO'+'"'+"}'" + " > interface_estado.txt")
-        estado_var.set(subprocess.check_output("sudo cat /home/"+User+"/TEA/interface_estado.txt", shell=True))
+        estado_var.set(subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/interface_estado.txt", shell=True))
         timerID_2 = v1.after(1000,checkEstado)
-    
+
+    # Función para la información que se mostrará dependiendo del valor del CheckBox
     def EvaluarCheck1():
         ch = str(check1.get())
         global timerID, timerID_2
         if ch == "1":
-            os.system("sudo /./home/"+User+"/TEA/start.sh " + str(IP_Conx) + " &")
+            success = os.system("echo %s|sudo -S %s" % (linux_password,"sudo /./home/"+linux_user+"/TEA/start.sh " + str(IP_Conx) + ' ' + str(linux_user) + " &"))
             read_trafico()
             checkEstado()
             messagebox.showinfo("INFO", message="--------SERVICIO ACTIVADO--------", parent=v1)
         if ch == "0":
-            os.system("sudo /./home/"+User+"/TEA/killProcess.sh")
+            success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/killProcess.sh ' + str(linux_user)))
             v1.after_cancel(timerID)
             v1.after_cancel(timerID_2)
             messagebox.showinfo("INFO", message="--------SERVICIO DESACTIVADO--------", parent=v1)
@@ -344,6 +421,7 @@ def Monitoreo(IP_Conx, ether):
     ck1 = ctk.CTkCheckBox(v1, variable=check1, text="Enable/Disable", onvalue="1", offvalue="0", command=EvaluarCheck1)
     ck1.place(x=515, y=150)
 
+    # Función que servirá para que no se pueda cerrar la ventana con el servicio activo
     def on_closing_monitoreo():
         if check1.get() == "1":
             messagebox.showwarning("WARNING",
@@ -430,11 +508,51 @@ def dhcp():
             messagebox.showwarning("AVISO", message="Debes completar todos los campos", parent=v3)
             return
 
-        os.system('sudo /./home/"+User+"/TEA/dhcp.sh '+str(pr)+" "+str(dn)+" "+str(it)+" "+str(ad)+" "+str(gw)+" "+str(dn_srv))
+        enc = '#!/bin/bash'
+        cs = "'"
+
+        com_pool = "ip pool add name=dhcp_pool ranges="
+        com_server = 'ip dhcp-server add name='
+        com_server2 = ' interface='
+        com_server3 = ' address-pool=dhcp_pool disabled=no'
+        com_network = 'ip dhcp-server network add address='
+        com_network2 = ' gateway='
+        com_network3 = ' dns-server='
+
+        linea1 = (str(conexion) + '' + str(cs) + '' + str(com_pool) + '' + str(pr) + '' + str(cs))
+        linea2 = (str(conexion) + '' + str(cs) + '' + str(com_server) + '' + str(dn)
+                  + '' + str(com_server2) + '' + str(it) + '' + str(com_server3) + '' + str(cs))
+        linea3 = (str(conexion) + '' + str(cs) + '' + str(com_network) + '' + str(ad)
+                  + '' + str(com_network2) + '' + str(gw) + '' + str(com_network3) + '' + str(dn_srv) + '' + str(cs))
+
+        os.system("sudo echo 1 > /home/"+User+"/TEA/dhcp.sh")
+        os.system("sudo chmod -R 777 /home/"+User+"/TEA/dhcp.sh")
+
+        pf = open("/home/"+User+"/TEA/dhcp.sh", "w")
+        pf.write(enc)
+        pf.write("\n")
+        pf.write(linea1)
+        pf.write("\n")
+        pf.write(linea2)
+        pf.write("\n")
+        pf.write(linea3)
+        pf.write("\n")
+        pf.close()
+
+        # Pausa estrategica
+        time.sleep(0.2)
+
+        os.system("echo %s|sudo -S %s" % (linux_password,"sudo /./home/"+User+"/TEA/dhcp.sh"))
+
+        # Validar si se guardo el servidor
+        servidores_actuales = getDHCPServers().split()
+
+        if dn not in servidores_actuales:
+            messagebox.showerror("ERROR", message="No se ha podido guardar el servidor. Revisar los datos y la conexión", parent=v3)
+            return
 
         messagebox.showinfo("INFO", message="Servidor DHCP configurado exitosamente", parent=v3)
 
-        # Limpiar campos y refrescar combobox de servidores existentes
         pool_ranges.set('')
         dhcp_name.set('')
         dhcp_address.set('')
@@ -461,8 +579,14 @@ def dhcp():
         if not confirmar:
             return
 
-        os.system(str(conexion) + " '/ip dhcp-server remove [find name=" + server_name + "]'")
+        success = os.system(str(conexion) + " '/ip dhcp-server remove [find name=" + server_name + "]'")
 
+        servers_saved_dhcp = getDHCPServers().split()
+
+        if server_name in servers_saved_dhcp or success == 1:
+            messagebox.showwarning("ERROR", message="El servidor DHCP "+server_name+" no puedo eliminarse correctamente.", parent=v3)
+            return
+        
         messagebox.showinfo("INFO", message='Servidor DHCP eliminado', parent=v3)
 
         refrescar_dhcp_combobox()
@@ -473,20 +597,20 @@ def dhcp():
 
     def consulta_pool():
         print("consulta pool ...")
-        os.system("sudo /./home/"+User+"/TEA/consulta_pool.sh "+IP+" > consulta_pool.txt")
-        valor=subprocess.check_output("cat /home/"+User+"/TEA/consulta_pool.txt",shell=True)
+        os.system("echo %s|sudo -S %s" % (linux_password,"sudo /./home/"+linux_user+"/TEA/consulta_pool.sh "+ IP + ' ' + str(linux_user) +" > consulta_pool.txt"))
+        valor=subprocess.check_output("cat /home/"+linux_user+"/TEA/consulta_pool.txt",shell=True)
         placeArea(v3, 80, 10, 12, 330, valor)
 
     def consulta_dhcp():
         print("consulta dhcp server ...")
-        os.system("sudo /./home/"+User+"/TEA/consulta_dhcp.sh "+IP+" > consulta_dhcp.txt")
-        valor=subprocess.check_output("cat /home/"+User+"/TEA/consulta_dhcp.txt",shell=True)
+        os.system("echo %s|sudo -S %s" % (linux_password,"sudo /./home/"+linux_user+"/TEA/consulta_dhcp.sh "+ IP + ' ' + str(linux_user) +" > consulta_dhcp.txt"))
+        valor=subprocess.check_output("cat /home/"+linux_user+"/TEA/consulta_dhcp.txt",shell=True)
         placeArea(v3, 80, 10, 12, 330, valor)
 
     def consulta_net():
         print("consulta dhcp network...")
-        os.system("sudo /./home/"+User+"/TEA/consulta_network.sh "+IP+" > consulta_network.txt")
-        valor=subprocess.check_output("cat /home/"+User+"/TEA/consulta_network.txt",shell=True)
+        os.system("echo %s|sudo -S %s" % (linux_password,"sudo /./home/"+linux_user+"/TEA/consulta_network.sh "+ IP + ' ' + str(linux_user) +" > consulta_network.txt"))
+        valor=subprocess.check_output("cat /home/"+linux_user+"/TEA/consulta_network.txt",shell=True)
         placeArea(v3, 80, 10, 12, 330, valor)
 
 
@@ -538,10 +662,10 @@ def dns():
         cadena1 = (str(conexion) + '' + str(cs) + '' + str(com1) + '' + str(servers)
                    + '' + str(com2) + '' + str(remote) + '' + str(cs))
 
-        os.system("sudo echo 1 > /home/"+User+"/TEA/configurar_dns.sh")
-        os.system("sudo chmod -R 777 /home/"+User+"/TEA/configurar_dns.sh")
+        os.system("sudo echo 1 > /home/"+linux_user+"/TEA/configurar_dns.sh")
+        os.system("sudo chmod -R 777 /home/"+linux_user+"/TEA/configurar_dns.sh")
 
-        pf = open("/home/"+User+"/TEA/configurar_dns.sh", "w")
+        pf = open("/home/"+linux_user+"/TEA/configurar_dns.sh", "w")
         pf.write(enc)
         pf.write("\n")
         pf.write(cadena1)
@@ -549,18 +673,20 @@ def dns():
         pf.close()
 
         # Pausa estrategica
-        time.sleep(0.1)
+        time.sleep(0.2)
+         
+        success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/configurar_dns.sh'))
 
         dns_actual = getDNS()
-         
-        os.system("sudo /./home/"+User+"/TEA/configurar_dns.sh")
 
-        if not (dns_actual == servers):
+        # Si no se guarda la configuración muestra un error
+        if not (dns_actual == servers) or success == 1:
             messagebox.showinfo("INFO", message="Revisar la información ingresada, valores invalidos", parent=v4)    
-        else:
-            messagebox.showinfo("INFO", message="Servidor DNS configurado exitosamente", parent=v4)
-            dns_servers.set('')
-            showDNS()
+            return
+
+        messagebox.showinfo("INFO", message="Servidor DNS configurado exitosamente", parent=v4)
+        dns_servers.set('')
+        showDNS()
 
     btn_guardar_dns = ctk.CTkButton(v4, text="Configurar DNS", fg_color="black", text_color="green",
                                      font=text_3, command=guardar_dns)
@@ -581,10 +707,10 @@ def dns():
         cs = "'"
         cadena1 = (str(conexion) + '' + str(cs) + 'ip dns set servers="" allow-remote-requests=no' + '' + str(cs))
 
-        os.system("sudo echo 1 > /home/"+User+"/TEA/eliminar_dns.sh")
-        os.system("sudo chmod -R 777 /home/"+User+"/TEA/eliminar_dns.sh")
+        os.system("sudo echo 1 > /home/"+linux_user+"/TEA/eliminar_dns.sh")
+        os.system("sudo chmod -R 777 /home/"+linux_user+"/TEA/eliminar_dns.sh")
 
-        pf = open("/home/"+User+"/TEA/eliminar_dns.sh", "w")
+        pf = open("/home/"+linux_user+"/TEA/eliminar_dns.sh", "w")
         pf.write(enc)
         pf.write("\n")
         pf.write(cadena1)
@@ -592,10 +718,16 @@ def dns():
         pf.close()
 
         # Pausa estrategica
-        time.sleep(0.1)
+        time.sleep(0.2)
 
-        os.system("sudo /./home/"+User+"/TEA/eliminar_dns.sh")
+        success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/eliminar_dns.sh'))
 
+        dns_actual = getDNS()
+
+        if not (dns_actual == "") or success == 1:
+            messagebox.showwarning("ERROR", message="No se ha podido borrar el DNS.", parent=v4)
+            return
+        
         messagebox.showinfo("INFO", message="Configuración DNS eliminada", parent=v4)
         showDNS()
 
@@ -607,7 +739,7 @@ def dns():
     def showDNS():
         print("consulta dns ...")
         os.system(conexion+'"ip dns print" > informeDNS.txt')
-        valor=subprocess.check_output("sudo cat /home/"+User+"/TEA/informeDNS.txt",shell=True)
+        valor=subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/informeDNS.txt",shell=True)
         placeArea(v4, 70, 12, 20, 170, valor)
     
     btn_show_dns = ctk.CTkButton(v4, text="Consultar DNS", fg_color="black", text_color="blue",
@@ -631,7 +763,7 @@ def ip_routes():
     route_comment = ctk.StringVar()
 
     # --- Labels y Entradas ---
-    ctk.CTkLabel(v5, text="Dst-Address:", font=text_3).place(x=20, y=20)
+    ctk.CTkLabel(v5, text="Address/Mask:", font=text_3).place(x=20, y=20)
     ctk.CTkEntry(v5, textvariable=route_dst, width=220,
                  placeholder_text="Ej: 192.168.10.0/24").place(x=160, y=20)
     
@@ -643,6 +775,12 @@ def ip_routes():
     ctk.CTkEntry(v5, textvariable=route_comment, width=220,
                  placeholder_text="Ej: Ruta hacia red interna").place(x=160, y=100)
 
+    # Función para refrescar el combobox de rutas
+    def refrescar_routes_combobox():
+        nuevas = getRoutes().split()
+        cmb_routes.configure(values=nuevas)
+        existing_routes.set(nuevas[0] if nuevas else "")
+    
     # --- Crear ruta: genera el .sh dinámicamente y lo ejecuta ---
     def crear_ruta():
         dst = str(route_dst.get()).strip()
@@ -662,10 +800,10 @@ def ip_routes():
         cadena1 = (str(conexion) + '' + str(cs) + '' + str(com1) + '' + str(dst)
                    + '' + str(com2) + '' + str(gw) + '' + str(com3) + '"' + str(comm) + '"' + str(cs))
 
-        os.system("sudo echo 1 > /home/"+User+"/TEA/route_add.sh")
-        os.system("sudo chmod -R 777 /home/"+User+"/TEA/route_add.sh")
+        os.system("sudo echo 1 > /home/"+linux_user+"/TEA/route_add.sh")
+        os.system("sudo chmod -R 777 /home/"+linux_user+"/TEA/route_add.sh")
 
-        pf = open("/home/"+User+"/TEA/route_add.sh", "w")
+        pf = open("/home/"+linux_user+"/TEA/route_add.sh", "w")
         pf.write(enc)
         pf.write("\n")
         pf.write(cadena1)
@@ -673,9 +811,15 @@ def ip_routes():
         pf.close()
 
         # Pausa estrategica
-        time.sleep(0.1)
+        time.sleep(0.2)
 
-        os.system("sudo /./home/"+User+"/TEA/route_add.sh")
+        success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/route_add.sh'))
+
+        if not (route_exists(dst)) or success == 1:
+            messagebox.showwarning("ERROR",
+                message="No se ha podido guardar la ruta correctamente. Revisa los datos ingresados.",
+                parent=v5)
+            return
 
         messagebox.showinfo("INFO", message="Ruta estática creada exitosamente", parent=v5)
 
@@ -690,7 +834,7 @@ def ip_routes():
     btn_crear_ruta.place(x=20, y=140)
 
     # --- Combobox de rutas existentes ---
-    ctk.CTkLabel(v5, text="Rutas existentes:", font=text_3).place(x=450, y=20)
+    ctk.CTkLabel(v5, text="Rutas existentes:", font=text_3).place(x=480, y=20)
     existing_routes = ctk.StringVar()
     listRoutes = getRoutes().split()
     cmb_routes = ctk.CTkComboBox(v5, variable=existing_routes, values=listRoutes, width=260)
@@ -701,12 +845,7 @@ def ip_routes():
     else:
         existing_routes.set("")
 
-    def refrescar_routes_combobox():
-        nuevas = getRoutes().split()
-        cmb_routes.configure(values=nuevas)
-        existing_routes.set(nuevas[0] if nuevas else "")
-
-    # --- Eliminar ruta: genera el .sh dinámicamente y lo ejecuta ---
+    # --- Eliminar ruta ---
     def eliminar_ruta():
         dst_seleccionado = str(existing_routes.get()).strip()
 
@@ -726,12 +865,12 @@ def ip_routes():
         enc = '#!/bin/bash'
         cs = "'"
         com1 = "ip route remove [find dst-address="
-        cadena1 = (str(conexion) + '' + str(cs) + '' + str(com1) + '' + str(dst_seleccionado) + ']' + '' + str(cs))
+        cadena1 = (str(conexion) + '' + str(cs) + '' + str(com1) + '' + str(dst_seleccionado.split('|')[0]) + ']' + '' + str(cs))
+        
+        os.system("sudo echo 1 > /home/"+linux_user+"/TEA/route_remove.sh")
+        os.system("sudo chmod -R 777 /home/"+linux_user+"/TEA/route_remove.sh")
 
-        os.system("sudo echo 1 > /home/"+User+"/TEA/route_remove.sh")
-        os.system("sudo chmod -R 777 /home/"+User+"/TEA/route_remove.sh")
-
-        pf = open("/home/"+User+"/TEA/route_remove.sh", "w")
+        pf = open("/home/"+linux_user+"/TEA/route_remove.sh", "w")
         pf.write(enc)
         pf.write("\n")
         pf.write(cadena1)
@@ -739,9 +878,14 @@ def ip_routes():
         pf.close()
 
         # Pausa estrategica
-        time.sleep(0.1)
+        time.sleep(0.2)
 
-        os.system("sudo /./home/"+User+"/TEA/route_remove.sh")
+        # Ejecutar el programa
+        success = os.system("echo %s|sudo -S %s" % (linux_password,'sudo /./home/'+linux_user+'/TEA/route_remove.sh'))
+
+        # Verificar si se borró la ruta
+        if not(route_exists(dst_seleccionado.split('|')[0]) == "true") and success == 1:
+            messagebox.showwarning("ERROR", message="No se ha podido borrar la ruta estática.", parent=v5)
 
         messagebox.showinfo("INFO", message="Ruta estática eliminada", parent=v5)
 
@@ -755,7 +899,7 @@ def ip_routes():
     # --- Consultar rutas ---
     def showStaticRoute():
         os.system(conexion + '"ip route print" > informeRoutes.txt')
-        valor = subprocess.check_output("sudo cat /home/"+User+"/TEA/informeRoutes.txt", shell=True)
+        valor = subprocess.check_output("sudo cat /home/"+linux_user+"/TEA/informeRoutes.txt", shell=True)
         placeArea(v5, 90, 12, 20, 200, valor)
 
     btn_consultar_routes = ctk.CTkButton(v5, text="Consultar Rutas", fg_color="black", text_color="blue",
@@ -775,7 +919,7 @@ def respaldos():
 
     def ver_respaldo():
         print("consulta respaldos ...")
-        valor=subprocess.check_output("ls /home/"+User+"/TEA/Backups",shell=True)
+        valor=subprocess.check_output("ls /home/"+linux_user+"/TEA/Backups",shell=True)
         placeArea(v6, 65, 10, 12, 20, valor)
 
     btn_ver_respaldo = ctk.CTkButton(v6, text="Ver Respaldos", fg_color="black", text_color="blue",
@@ -783,7 +927,7 @@ def respaldos():
     btn_ver_respaldo.place(x=500, y= 80)
 
     def listar_respaldos():
-        valor=subprocess.check_output("ls /home/"+User+"/TEA/Backups",shell=True)
+        valor=subprocess.check_output("ls /home/"+linux_user+"/TEA/Backups",shell=True)
         return valor.decode('utf-8').split()
 
     ctk.CTkLabel(v6, text="Respaldos", font=text_3).place(x=12, y=230)
@@ -807,10 +951,16 @@ def respaldos():
                                       message="¿Está seguro de eliminar el respaldo "+str(cmb_respaldos.get())+"?", parent=v6)
 
         if validar:
-            os.system("sudo rm -r /home/"+User+"/TEA/Backups/"+str(cmb_respaldos.get()))
+            success = os.system("echo %s|sudo -S %s" % (linux_password,"sudo rm -r /home/"+linux_user+"/TEA/Backups/"+str(cmb_respaldos.get())))
+
+            if success == 1:
+                messagebox.showwarning("ERROR", message="No se ha podido eliminar el respaldo", parent=v6)
+                return
+
             refrescar_respaldo_combobox()
             ver_respaldo()
             messagebox.showinfo("INFO", message="El respaldo ha sido eliminado", parent=v6)
+                
 
     btn_eliminar_respaldo = ctk.CTkButton(v6, text="ELIMINAR RESPALDO", fg_color="black", text_color="red",
                                        command=eliminar_respaldo, font=text_2)
@@ -827,7 +977,11 @@ def respaldos():
         if not confirmar:
             return
 
-        os.system("sudo /./home/"+User+"/TEA/respaldoMK.sh admin "+IP+" /home/"+User+"/.ssh/mikrotik_tea_key")
+        success = os.system("echo %s|sudo -S %s" % (linux_password,"sudo /./home/"+linux_user+"/TEA/respaldoMK.sh admin "+IP+" /home/"+linux_user+"/.ssh/mikrotik_tea_key"))
+
+        if success == 1:
+            messagebox.showwarning("ERROR", message="El respaldo no pudo guardarse correctamente")
+            return
 
         ver_respaldo()
         refrescar_respaldo_combobox()
@@ -868,7 +1022,7 @@ interface = ctk.StringVar()
 comment = ctk.StringVar()
 
 # Labels
-label_ip = ctk.CTkLabel(v0, text="IP ADDRESS: ", font=text_3)
+label_ip = ctk.CTkLabel(v0, text="IP ADDRESS/MASK: ", font=text_3)
 label_ip.place(x=550, y=220)
 
 label_inter = ctk.CTkLabel(v0, text="INTERFACE: ", font=text_3)
@@ -879,18 +1033,15 @@ label_comm.place(x=550, y=300)
 
 # Cajas de Texto
 txt_ip = ctk.CTkEntry(v0, textvariable=ipaddress, width=180)
-txt_ip.place(x=660, y=220)
-
-txt_inter = ctk.CTkEntry(v0, textvariable=interface, width=180)
-txt_inter.place(x=660, y=260)
+txt_ip.place(x=680, y=220)
 
 txt_comm = ctk.CTkEntry(v0, textvariable=comment, width=180)
-txt_comm.place(x=660, y=300)
+txt_comm.place(x=680, y=300)
 
 # Botones
 btn_ip = ctk.CTkButton(v0, text="Save IP", text_color="green", fg_color="black",
                        command=save_IP, font=text_3)
-btn_ip.place(x=650, y=345)
+btn_ip.place(x=630, y=345)
 
 btn_name = ctk.CTkButton(v0, text="Consultar Router Name", fg_color="black", text_color="white",
                          command=read_routerName, font=text_3)
@@ -930,6 +1081,11 @@ combo1 = ctk.StringVar()
 cmbDefaultValues = getInterfaces().split()
 cmb1 = ctk.CTkComboBox(v0, variable=combo1, values=cmbDefaultValues, font=text_3, width=200)
 cmb1.place(x=650, y=100)
+
+cmbInterfacesAvailabes = getInterfacesAvailabes().split()
+cmbInterfacesAvailabes.pop()
+cmb_inter = ctk.CTkComboBox(v0, variable=interface, values= cmbInterfacesAvailabes, font=text_3, width=180)
+cmb_inter.place(x=680, y=260)
 
 # Cargar ventana predeterminada
 # showAddress()
