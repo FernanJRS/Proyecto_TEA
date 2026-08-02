@@ -977,7 +977,7 @@ def respaldos():
         if not confirmar:
             return
 
-        success = os.system("echo %s|sudo -S %s" % (linux_password,"sudo /./home/"+linux_user+"/TEA/respaldoMK.sh admin "+IP+" /home/"+linux_user+"/.ssh/mikrotik_tea_key"))
+        success = os.system("echo %s|sudo -S %s" % (linux_password,"sudo /./home/"+linux_user+"/TEA/backend/respaldoMK.sh admin "+IP+" /home/"+linux_user+"/.ssh/mikrotik_tea_key"))
 
         if success == 1:
             messagebox.showwarning("ERROR", message="El respaldo no pudo guardarse correctamente")
